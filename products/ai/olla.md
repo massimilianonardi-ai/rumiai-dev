@@ -112,6 +112,8 @@ fit-for-purpose, not a measured RumiAI benchmark against those alternatives.
 
 ## Current assessment
 
+**Operational status (2026-12-01):** the operator has stopped and disabled `olla-gis-poc.service` on GIS as part of the successful physical eight-host AI cluster shutdown. The user-provided shutdown log records `active=inactive enabled=disabled`; the October installation and inference evidence below describes the historical canary, not a currently running service. Network integration remains paused.
+
 Use the existing Olla product on the user-selected `gis` host for the
 first **inference-routing canary**, as authorized by the user on 2026-10-19.
 A GIS-local `rsudo-admin` operator install job now exists in
