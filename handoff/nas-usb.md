@@ -41,9 +41,12 @@ Keep independent Linux-specific POSIX sh implementation and native utilities, no
 - At release publication, main and v0.4.0 were identical. Hardware document committed to product repo.
 - Operator explicitly confirmed retaining all v0.4.0 interface names and behavior. Proposed renamings were not approved. Consolidated reference committed in docs/interface.md, linked from README; comparison against release confirms only those two documentation files changed. No implementation, configuration or test changes. Interface consolidation is complete; physical validation is now the only active development step.
 
+- Operator VM, 2026-12-20: extracted v0.4.0 archive, ran syntax checks and Dash suite; terminal log shows 89 passed, 0 failed. Source hashes on operator VM not yet reported. This is simulated regression evidence on the reference VM, not hardware lifecycle validation.
+- Initial inventory: installed 0.3.2, service disabled/inactive, legacy configuration with controller 0000:01:00.0 and default values; no NAS mounts or reported reservations. xhci_hcd bound; USB2 bus 9 and USB3 bus 10, both three-hub chains visible; no USB disks enumerated. Unknown whether physically disconnected or leaf ports disabled.
+
 ## Current state / next action
 
-Operator is ready for physical validation. First obtain exact v0.4.0 release, run Dash suite (89/89 expected) and inspect current service, controller, mounts, reservations and configuration before installing. Start with default configuration; verify Dash suite and service state. Test alternative strategies one at a time: hard-sleep/wake, root disable/enable, PCI unbind/bind (same boot stop/start, then full VM shutdown/start with hub kept powered). Verify no mounted disks are disconnected after a failed cleanup. Use observed current USB identifiers, not old bus/disk names. Preserve old version for rollback. Update hardware evidence with exact revision and observed outcomes.
+Verify extracted source hashes, install 0.4.0 while service is inactive, keep automatic startup disabled, inspect leaf/root port disable attributes read-only and attach test disks if physically absent. Do not write to ports until initial state is understood. Once disks enumerate, start with default configuration. Start with default configuration; verify Dash suite and service state. Test alternative strategies one at a time: hard-sleep/wake, root disable/enable, PCI unbind/bind (same boot stop/start, then full VM shutdown/start with hub kept powered). Verify no mounted disks are disconnected after a failed cleanup. Use observed current USB identifiers, not old bus/disk names. Preserve old version for rollback. Update hardware evidence with exact revision and observed outcomes.
 
 ## Blockers / open questions
 
