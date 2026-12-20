@@ -9,7 +9,7 @@ Manage multiple external USB HDDs in an Ubuntu/Proxmox guest with configurable s
 
 ## Current repository revisions
 
-- Product: massimilianonardi-ai/nas-usb, main = af1b2683faf63c10e548463521b7e6e3ef6d5dd8 (documentation only since release); v0.4.0 = c0734202e3a150e557fac78877dc16a68d2465a7 (pinned executable validation target).
+- Product: massimilianonardi-ai/nas-usb, main = 438bfa2b0ea1e719801c4f24535ef49d5d3535ac (documentation only since release); v0.4.0 = c0734202e3a150e557fac78877dc16a68d2465a7 (pinned executable validation target).
 - Preserved baseline v0.3.2 = 13aa53ca3fb058cc4871329eee7332f6911a33e7.
 - Auxiliary validation branch validation/v0.4.0 = 2c653468dc5fb5b0e5d8f677c46c2c5e1c6413e1; workflow not included in product branches.
 
@@ -59,13 +59,15 @@ Keep independent Linux-specific POSIX sh implementation and native utilities, no
 
 - Operator VM physical tests 24–25 passed: all three direct procedures standby-all, usb-root-disable, pci-unbind rejected mounted filesystems with exit 1. Busy mount /srv/nas/Movie prevented stop cleanup; other volume unmounted, no stop procedure ran, both devices and xHCI remained connected. ExecStopPost exited 1, unit result exit-code and ActiveState failed, while systemctl stop wrapper returned 0. This observed distinction is documented in docs/interface.md, no source changes. Subsequent start restored both RO mounts with diskseq 28/29 unchanged. Service active, PCI policy configured.
 
+- Operator VM tests 26–28: verified configured PCI policy, enabled and active unit; previous boot journal 16:38:14–15 UTC shows both filesystems unmounted, standby-all, standby of each disk, pci-unbind and successful stop; next boot 16:38:53–16:39:13 UTC shows pci-bind, both RO mounts, timers 241 and successful automatic start. Final sdb diskseq 11 UUID 84682FAB682F9B46 port 1, sdc diskseq 18 UUID F60CA5DF0CA59ADF port 10; xHCI and both external chains restored. Operator reports “shutdown tutto spento e riavvio”; whether hub remained powered throughout and whether spindles stayed stopped after settling not explicit. Functional VM lifecycle passed. Consolidated evidence and actual deployment configuration saved in product docs/hardware-shutdown.md; README and interface validation statements updated. Compare against exact release shows only three documentation files changed.
+
 ## Current state / next action
 
-All four same-boot event strategies and mounted/busy filesystem safety passed. Both disks currently enabled/mounted RO. Final test: verify PCI policy and service state, ensure no filesystem users remain, enable automatic startup, perform orderly VM shutdown while hub remains powered and observe both spindle/LED states immediately and after settling. Start VM again with hub powered; inspect previous/current boot journals, automatic service startup and RO mount inventory. Retain PCI policy if final checks succeed. Preserve old version for rollback. Update hardware evidence with exact revision and observed outcomes.
+All 28 planned functional steps exercised successfully, with physical observation limitations recorded in product hardware document. Installed service enabled and active, PCI policy retained. Await only clarification of operator's reported all-off condition: was hub still powered during VM shutdown, and did both disks remain stopped? No further code changes or repeated tests needed if confirmed. Then close handoff following closure rules. HA power orchestration and Samba/Cockpit/file manager remain separate future work.
 
 ## Blockers / open questions
 
-- Physical validation of new v0.4.0 integration pending; existing manually verified kernel commands do not prove new implementation.
+- Functional reference-VM validation passed. Final sustained spindle-stop observation with hub powered not explicit; electrical VBUS cutoff unmeasured and not part of software guarantee.
 - Controller-wide transitions currently refuse outstanding per-disk hard-sleep reservations rather than risk bypassing identity checks after reenumeration. Strategies are alternatives; do not automatically discard reservations. Revisit only if an actual mixed-strategy requirement is established.
 - Electrical VBUS/reset cause remains unproven; no need to change existing standby behavior to investigate it.
 - After validation, continue separately with Home Assistant orchestration, Samba/Cockpit/file manager as directed by the operator.
