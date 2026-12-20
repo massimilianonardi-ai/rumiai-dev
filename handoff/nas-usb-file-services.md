@@ -5,7 +5,7 @@ Updated: 2026-12-20
 
 ## Goal
 
-Turn the already validated NAS-USB VM into a usable file server: SMB access from client computers, browser-based host administration with Cockpit, and a browser-based file manager that performs filesystem operations locally on the NAS server. Preserve the existing safe storage lifecycle and energy behavior. Use existing maintained software and native distribution integration wherever practical; avoid developing a new storage stack or file manager.
+Expose the existing dynamic /srv/nas directory to authorized routed VLANs using protocols suited to two primary operator workflows: multimedia consumption (likely through Jellyfin) and reliable large-file uploads. Treat the changing directory contents as normal, not a reason to redesign storage. Select protocols before products; preserve NAS-USB storage and energy semantics. Browser-based administration and server-local file operations are supporting needs, not prerequisites for the primary workflows.
 
 ## Current repository revisions
 
@@ -27,14 +27,14 @@ Turn the already validated NAS-USB VM into a usable file server: SMB access from
 
 ## Fixed task-local choices and scope
 
-- Samba and Cockpit are the requested products. File-manager product remains to be selected. Prefer a maintained existing server-side web file manager; no custom development unless a demonstrated gap and explicit decision justify it.
+- Operator clarified on 2026-12-20 that protocol selection precedes product selection. SMB/Samba remains a candidate for media and general file access, not an unconditional requirement if another protocol suffices. Cockpit and a web file manager remain supporting candidates, not primary deliverables before the two access workflows are resolved. No custom development without demonstrated need and explicit approval.
 - Run the services on the NAS-USB Ubuntu VM, close to the local filesystems. Proxmox and Home Assistant remain independent. Do not mount the same disks from another VM or a second filesystem manager.
 - Existing storage architecture: multiple individual USB disks, independent filesystems mounted under /srv/nas; no pooling, RAID, mergerfs, automatic formatting, repair, relabeling or fstab-based duplicate mounts.
 - Retain v0.4.0 CLI, configuration keys, label collision policy, RO default and proven PCI lifecycle. Do not reopen NAS-USB design or alter product code without a concrete integration requirement and operator authorization.
 - Preserve operator control of per-volume RO/RW transitions. Do not implicitly grant RW by changing Samba settings, switching mount mode or using a privileged file manager.
 - Home Assistant VM power management is already implemented, per explicit operator clarification on 2026-12-20. Smart-plug orchestration was never included and is now considered unnecessary: the powered hub and stopped disks already meet the shutdown objective. The operator can optionally manage the plug independently. No HA implementation, token changes, device discovery or smart-plug task is required. Remove the obsolete TODO; do not reopen it in this task.
-- Jellyfin, other media services, a bespoke graphical NAS-USB control panel, external/public exposure, storage redesign and automated SMART/power monitoring are not in the current scope.
-- Current authorization is to activate and document the new task, not to install packages, edit the VM or commit implementation changes in this chat. The next chat should begin with a concrete plan and read-only inventory, then implement incrementally within operator-approved choices.
+- Jellyfin is the likely media consumer and its storage-access behavior is in scope for protocol selection; installation/location of the media server is not yet decided. A bespoke graphical NAS-USB control panel, external/public exposure, storage redesign and automated SMART/power monitoring remain outside scope.
+- Current phase is protocol/use-case analysis and read-only VM inventory. No deployment until the actual host state and operator choices are established.
 
 ## Validated starting environment
 
@@ -74,6 +74,15 @@ Both disks ST9500325AS. Other test disks and supported filesystems may be attach
 7. Idle clients/services do not introduce unnecessary periodic reads that prevent the configured 30-minute ATA standby from working. Validate reasonable idle behavior with real clients; do not promise every external bridge reports ATA state correctly.
 
 ## Working design — not yet approved implementation
+
+### Protocol-first checkpoint (2026-12-20)
+
+- Treat /srv/nas as one dynamic namespace. Do not require per-volume shares, persistent aliases or an inventory service merely because disks change. If access differs by volume, verify the identity boundary explicitly; all-volume access is the simplest candidate, not an authorization grant. Preserve root-owned inaccessible bare mount directories, existing RO-by-default policy and explicit RW transitions.
+- Media: Jellyfin reads a filesystem path; on a separate host use SMB3 or NFSv4 mounted by the OS, preferably RO. Jellyfin streams HTTP(S) to players, which need no NAS file access. Keep database/cache/transcoding local to Jellyfin. Same-host Jellyfin can read local paths directly if later selected. Missing storage can cause library/playlist cleanup; configure/test scan/maintenance behavior and idle disk wakeups. SMB naturally exposes the dynamic tree with account authentication; NFSv4 is a candidate for Linux-only trusted clients but nested filesystems, crossmnt/implicit exports, client credentials and stale handles on removal require testing. Do not assume NFS is faster or export all volumes blindly. Official sources: https://jellyfin.org/docs/general/administration/storage/ and https://man.archlinux.org/man/exports.5.
+- Upload: compare SMB3 with client-side restartable copy, SFTP over OpenSSH (GUI clients and resume), rsync over SSH (partial-dir, repeatable CLI and incremental copy). rsync daemon is an alternative only with a demonstrated need; it lacks native transport encryption. Prefer SSH transport when already available; restricted file-only SFTP and rsync shell/forced-command permissions are different. Do not default to --inplace or --delete. Partial files must not be published as completed media; use staging on the target filesystem, then rename on completion and verify actual RW mount/permissions. No write to the system disk on mount loss. Official sources: https://rsync.samba.org/ftp/rsync/rsync.html and https://man.openbsd.org/sftp.1.
+- Optional browser upload: HTTP(S) with a genuine resumable protocol such as tus if needed, not a generic web uploader assumption. WebDAV is optional and ordinary PUT does not ensure resumability. No additional application stack unless it solves a real workflow. https://tus.io/protocols/resumable-upload/1-0-x.
+- Candidate minimal baseline: SMB3 (TCP 445) for authenticated general access/media and existing OpenSSH (TCP 22) plus rsync for large files; SFTP may be sufficient for GUI upload clients. NFSv4 (TCP 2049) only if Linux media deployment benefits from it. All protocols are routed unicast, with explicit firewall source/destination rules between actual VLANs, not discovery or bridging. No assumed VLAN names, CIDRs or open firewall rules. NAS RO/RW remains authoritative across every protocol. For local disk-to-disk copies, use server-side execution (SSH or file manager); do not rely on client-side SMB copy offload.
+- Establish origin/client OS for large-file uploads and likely Jellyfin host placement, then decide minimum protocols before installing products. Validate real transfer interruption/resume, throughput, storage disappearance and shutdown with actual consumers. Earlier workstream designs below are conditional candidates, not instructions to install every service.
 
 ### A. Permissions and volume identity (resolve first)
 
@@ -141,7 +150,7 @@ Storage validated and installed; last known service active and enabled with PCI 
 
 ## Next action
 
-Perform fresh mandatory preflight, then a short read-only baseline inventory on the NAS VM and resolve the access/share model before installation. Start with existing Samba/Cockpit status and native package candidates, current effective mount modes/identity and group ownership. Suggested diagnostic commands (adapt to actual host; no mutating commands, credentials or private keys):
+Resolve protocol selection for the two real workflows: determine upload source/client OS and interactive versus scripted transfer, likely Jellyfin host placement/OS, and VLAN access boundaries. Then perform the read-only baseline inventory on the NAS VM and resolve the access/share model before installation. Start with existing Samba/Cockpit status and native package candidates, current effective mount modes/identity and group ownership. Suggested diagnostic commands (adapt to actual host; no mutating commands, credentials or private keys):
 
 ```sh
 cat /etc/os-release
@@ -165,7 +174,7 @@ apt-cache policy samba smbclient cockpit cockpit-files
 
 Limit shared output to relevant LAN/config facts; never request passwords or token material. Only read existing smb.conf/testparm if installed; redact any sensitive values before sharing. Establish whether existing file services already run rather than assuming a pristine VM.
 
-Suggested execution sequence once requirements are settled:
+Suggested execution sequence once requirements are settled (only selected products; omit unnecessary services):
 1. Baseline and agreed permissions/share model; backup config; verify safe group access and actual RO state.
 2. Samba minimal deployment and client tests.
 3. Cockpit administrative deployment and access/security checks.
@@ -176,6 +185,7 @@ Suggested execution sequence once requirements are settled:
 
 ## Blockers / open questions
 
+- Primary protocol choices pending: upload client platforms and preferred interface; Jellyfin host placement; actual VLAN routing/firewall policy; whether NFS or browser upload provides a concrete benefit beyond SMB/SSH. No package or VM changes made during this protocol checkpoint.
 - Who should have access, which client OS/devices, which shares/volumes and who may write? Is a single trusted user/group sufficient?
 - Whether duplicate labels will remain in production; for per-volume stable shares choose identity policy with operator before publication.
 - Current package availability, any existing Samba/Cockpit configuration, firewall/LAN scope, HTTPS trust and actual Unix permissions/GID. Verify read-only before making changes.
