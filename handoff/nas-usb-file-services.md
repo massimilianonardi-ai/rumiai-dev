@@ -35,7 +35,7 @@ Expose the existing dynamic /srv/nas directory to authorized routed VLANs using 
 - Preserve operator control of per-volume RO/RW transitions. Do not implicitly grant RW by changing Samba settings, switching mount mode or using a privileged file manager.
 - Home Assistant VM power management is already implemented, per explicit operator clarification on 2026-12-20. Smart-plug orchestration was never included and is now considered unnecessary: the powered hub and stopped disks already meet the shutdown objective. The operator can optionally manage the plug independently. No HA implementation, token changes, device discovery or smart-plug task is required. Remove the obsolete TODO; do not reopen it in this task.
 - Jellyfin is the likely media consumer and its storage-access behavior is in scope for protocol selection; installation/location of the media server is not yet decided. A bespoke graphical NAS-USB control panel, external/public exposure, storage redesign and automated SMART/power monitoring remain outside scope.
-- Current phase is protocol/use-case analysis and read-only VM inventory. No deployment until the actual host state and operator choices are established.
+- Operator authorized proceeding with incremental installation on 2026-12-20. Begin with VM inventory and APT dependency simulation; do not activate shares or expand network access before effective permissions and VLAN boundaries are known.
 
 ## Validated starting environment
 
@@ -170,6 +170,8 @@ Known systemd caveat from physical test: nas-usb stop returned 0 while ExecStopP
 
 ## Current state
 
+Installation authorized; no direct VM shell or remote execution tool available in this chat. First operator action is to refresh existing APT indexes and return the baseline/package policy and simulated install output; no packages or storage configuration modified yet. Source inspection at Scheduler tag v1.10.1-2 confirmed a recursive houston-common submodule, make/Yarn build and DESTDIR staged installation, plus native packaging assets. If an official compatible DEB cannot be obtained, use the upstream packaging flow in an isolated Ubuntu 26.04 build environment rather than raw make install; build and tests not yet executed. File Sharing v4.6.4 README explicitly permits attempting a direct DEB on other Ubuntu versions without support or automatic updates; verify SHA-256, metadata, scripts and dependencies before installing. No additional repository enabled.
+
 Storage validated and installed; last known service active and enabled with PCI policy. Actual live software inventory, IP/subnet, users/groups, backups, client requirements and share model are unknown. Initial product selection is complete; configuration, compatibility and integrated deployment remain pending. Resumption preflight confirmed the source baseline; live VM inventory remains pending because no direct VM session is available in this chat. Operator will run the non-mutating storage/service inventory. No deployment or new validation has occurred. Use this one handoff for the integrated acceptance lifecycle unless a genuinely independent workstream needs splitting later.
 
 ## Next action
@@ -195,6 +197,8 @@ systemctl show nas-usb.service -p ActiveState -p SubState -p Result -p UnitFileS
 sudo ss -lntup
 apt-cache policy samba smbclient openssh-server rsync cockpit cockpit-files cockpit-file-sharing cockpit-scheduler
 ```
+
+First operational package check: run `sudo apt update` (refresh existing metadata only; no upgrade), then `apt-get -s install samba smbclient openssh-server rsync` and `apt-get -s -t resolute-backports install cockpit` (only after confirming Ubuntu 26.04 codename), plus a separate simulation for cockpit-files. Use actual APT results to choose exact versions; do not assume backports exists or exposes every package. No need to install or change firewall rules until the baseline is reviewed.
 
 Limit shared output to relevant LAN/config facts; never request passwords or token material. Only read existing smb.conf/testparm if installed; redact any sensitive values before sharing. Establish whether existing file services already run rather than assuming a pristine VM.
 
