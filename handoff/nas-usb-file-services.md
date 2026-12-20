@@ -9,6 +9,7 @@ Turn the already validated NAS-USB VM into a usable file server: SMB access from
 
 ## Current repository revisions
 
+- Resumption preflight: rumiai-dev main = f438c8be35fc4274825d03aae850e4e7a5fe4dfa before this documentation checkpoint; nas-usb main and executable/test blob hashes independently rechecked and unchanged.
 - Product: massimilianonardi-ai/nas-usb, main = 0874c4b433d0ed2dd44dc9efe9afe0d2629f1654 (documentation only relative to the tested release).
 - Installed/tested release: v0.4.0 = c0734202e3a150e557fac78877dc16a68d2465a7.
 - Exact nas-usb executable source blob: fb3648e0c081d27637f7daf9f3465a27f0646b81; permanent test blob: 17e289f6165a8cd2e3c27930194468cc5a9f1d5c.
@@ -101,7 +102,7 @@ Both disks ST9500325AS. Other test disks and supported filesystems may be attach
 
 ### D. Web file manager selection
 
-Research current maintained options against official documentation and repository release/security activity. No product chosen yet. Evaluate a few concrete candidates, including Cockpit-integrated versus standalone local web service where appropriate, rather than installing several competing products blindly.
+Research current maintained options against official documentation and repository release/security activity. No product chosen yet. First candidate to assess: upstream Cockpit Files (https://github.com/cockpit-project/cockpit-files); check package availability, copy/move semantics and whether the administrative filesystem scope is acceptable. A restricted standalone file manager remains an alternative. This is a candidate, not an adoption decision. Evaluate a few concrete candidates, including Cockpit-integrated versus standalone local web service where appropriate, rather than installing several competing products blindly.
 
 Criteria: installability on current Ubuntu, maintenance/security and licensing; authentication and least privilege; local filesystem paths and explicit permitted roots; ability to use effective Unix identity/group or reliably enforce access boundaries; RO/RW behavior; path traversal and symlink protection; server-side copy/move between local volumes, progress/error handling for large files, cancel and partial failure handling; browser upload/download, rename/delete, usability; no mandatory full-tree indexing, previews or idle scans that continually wake HDDs; lifecycle/session quiescence and systemd integration; resource usage, upgrade/backup and ease of operation. Prefer native package/binary/systemd where practical. Existing third-party implementation language is not a reason to reject a suitable product. Do not introduce a container or application stack solely for fashion; if needed, explicitly validate mount propagation and namespace safety.
 
@@ -136,7 +137,7 @@ Known systemd caveat from physical test: nas-usb stop returned 0 while ExecStopP
 
 ## Current state
 
-Storage validated and installed; last known service active and enabled with PCI policy. Actual live software inventory, IP/subnet, users/groups, backups, client requirements and share model are unknown. All three file-service workstreams remain to be designed and deployed. Use this one handoff for the integrated acceptance lifecycle unless a genuinely independent workstream needs splitting later.
+Storage validated and installed; last known service active and enabled with PCI policy. Actual live software inventory, IP/subnet, users/groups, backups, client requirements and share model are unknown. All three file-service workstreams remain to be designed and deployed. Resumption preflight confirmed the source baseline; live VM inventory remains pending because no direct VM session is available in this chat. Operator will run the non-mutating storage/service inventory. No deployment or new validation has occurred. Use this one handoff for the integrated acceptance lifecycle unless a genuinely independent workstream needs splitting later.
 
 ## Next action
 
@@ -156,7 +157,10 @@ id
 ip -br address
 ip route
 systemctl list-unit-files 'smbd*' 'nmbd*' 'samba*' 'cockpit*'
-apt-cache policy samba smbclient cockpit
+systemctl cat nas-usb.service
+systemctl show nas-usb.service -p ActiveState -p SubState -p Result -p UnitFileState -p Before -p After
+sudo ss -lntup
+apt-cache policy samba smbclient cockpit cockpit-files
 ```
 
 Limit shared output to relevant LAN/config facts; never request passwords or token material. Only read existing smb.conf/testparm if installed; redact any sensitive values before sharing. Establish whether existing file services already run rather than assuming a pristine VM.
