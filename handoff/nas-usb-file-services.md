@@ -27,7 +27,7 @@ Expose the existing dynamic /srv/nas directory to authorized routed VLANs using 
 
 ## Fixed task-local choices and scope
 
-- Operator selected SMB and rsync over SSH as the access protocols on 2026-12-20; SSHFS is optional. NFS and other transfer protocols are not needed in the current plan. Samba and OpenSSH/rsync are the natural implementation candidates. Cockpit and file management remain supporting needs; no custom development without demonstrated need and explicit approval.
+- Operator selected SMB and rsync over SSH as the access protocols on 2026-12-20; SSHFS is optional. NFS and other transfer protocols are not needed in the current plan. Samba and OpenSSH/rsync are the natural implementation candidates. Operator selected Cockpit + upstream Cockpit Files + 45Drives cockpit-file-sharing for administration, local files and SMB configuration, subject to package and integration validation. No custom development without demonstrated need and explicit approval.
 - Run the services on the NAS-USB Ubuntu VM, close to the local filesystems. Proxmox and Home Assistant remain independent. Do not mount the same disks from another VM or a second filesystem manager.
 - Existing storage architecture: multiple individual USB disks, independent filesystems mounted under /srv/nas; no pooling, RAID, mergerfs, automatic formatting, repair, relabeling or fstab-based duplicate mounts.
 - Retain v0.4.0 CLI, configuration keys, label collision policy, RO default and proven PCI lifecycle. Do not reopen NAS-USB design or alter product code without a concrete integration requirement and operator authorization.
@@ -75,11 +75,18 @@ Both disks ST9500325AS. Other test disks and supported filesystems may be attach
 
 ## Working design — not yet approved implementation
 
+### Rsync management checkpoint (2026-12-20)
+
+- Candidate 45Drives cockpit-scheduler: upstream guide v1.4.8 documents local rsync, SSH push/pull, saved jobs, manual run/stop, scheduling, options/extra arguments, logs and JSON export/import; backend scripts generate systemd services/timers. Sources: https://github.com/45Drives/cockpit-scheduler and https://github.com/45Drives/cockpit-scheduler/blob/main/docs/Task_Scheduler_User_Guide.md. Ubuntu packaging lists Focal/Jammy, not 26.04. Before adoption verify exact packaged version, dependencies, job execution identity, credential handling, partial-file semantics, stop behavior and no writes to unmounted paths. Keep optional automatic jobs disabled initially. Do not equate JSON task export with shell-script generation.
+- Browser on NAS can start local copy or pull from SSH-reachable source host running rsync; it cannot rsync arbitrary files from the browser computer unless that computer exposes an SSH/rsync endpoint. Normal client-to-NAS upload uses rsync on source (push), without any scheduler on NAS. Avoid enabling SSH on clients merely for GUI convenience.
+- Candidate source-side tools: RsyncUI on macOS (https://rsyncui.netlify.app/docs/; exact command and copy feature https://rsyncui.netlify.app/docs/shortcuts/verify-and-allow/), Grsync on Linux (saved sessions and command display), itefix Rsync Client Helper GUI on Windows (https://itefix.net/rsync-client-helper-gui/; generated command), Rsyncinator (https://www.rsyncinator.app/; command generator, no execution; detailed current functionality not independently verified). Standalone Rsync UI (https://github.com/floriandejonckheere/rsync-ui) provides web jobs and progress but adds Docker/Rails/PostgreSQL; not preferred for this VM absent concrete need. No rsync GUI selected yet.
+- For media upload prefer non-root, existing verified RW target, explicit source and destination, partial-dir and progress, no default deletion or inplace; avoid automatic ownership/permission replication across synthetic filesystems. Use a staged directory excluded from media scanning where needed. Server-side scheduler jobs must be quiesced before NAS-USB cleanup and must not wake disks on schedules unless deliberately chosen. Native OpenSSH and rsync alone remain sufficient for client push.
+
 ### Samba administration checkpoint (2026-12-20)
 
-- Separate SMB client access, Samba configuration/monitoring, and local file operations. Recommend native smb.conf/testparm/smbstatus/smbpasswd/pdbedit and systemd for a small stable share configuration; Cockpit standard provides services, logs, accounts and terminal but not native detailed Samba share administration.
-- Optional third-party 45Drives cockpit-file-sharing provides share/global settings and uses Samba net conf registry; manually defined smb.conf shares are not shown unless imported. Import can replace smb.conf with include = registry. Do not mix configuration ownership or enable GUI directory creation, permission changes or ACL presets on NAS mountpoints without explicit review. Upstream README advertises Ubuntu 20.04/22.04; direct .deb on other versions is unsupported, so Ubuntu 26.04 compatibility not established. Source: https://github.com/45Drives/cockpit-file-sharing (README references v4.6.1). Webmin Samba module is another possible administration UI but adds a separate administration stack: https://webmin.com/docs/modules/samba-windows-file-sharing/.
-- Cockpit Files is a distinct local filesystem browser (copy/paste, permissions, upload/download), not an SMB client or Samba settings editor. Ubuntu 26.04 source package is listed at https://packages.ubuntu.com/source/resolute/cockpit-files; verify VM package availability and copy/stop behavior. Candidate Cockpit + Cockpit Files for administrator use, without a separate Samba GUI unless the need arises. No routine root file operations. Upstream: https://cockpit-project.org/blog/first-cockpit-files-release.html.
+- Separate SMB client access, Samba configuration/monitoring, and local file operations. Retain native smb.conf/testparm/smbstatus/smbpasswd/pdbedit and systemd for diagnostics and validation; Cockpit standard provides services, logs, accounts and terminal but not native detailed Samba share administration.
+- Selected third-party 45Drives cockpit-file-sharing provides share/global settings and uses Samba net conf registry; manually defined smb.conf shares are not shown unless imported. Import can replace smb.conf with include = registry. Do not mix configuration ownership or enable GUI directory creation, permission changes or ACL presets on NAS mountpoints without explicit review. Upstream README advertises Ubuntu 20.04/22.04; direct .deb on other versions is unsupported, so Ubuntu 26.04 compatibility not established. Source: https://github.com/45Drives/cockpit-file-sharing (README references v4.6.1). Webmin Samba module is another possible administration UI but adds a separate administration stack: https://webmin.com/docs/modules/samba-windows-file-sharing/.
+- Cockpit Files is a distinct local filesystem browser (copy/paste, permissions, upload/download), not an SMB client or Samba settings editor. Ubuntu 26.04 source package is listed at https://packages.ubuntu.com/source/resolute/cockpit-files; verify VM package availability and copy/stop behavior. Selected Cockpit + Cockpit Files for administrator use alongside cockpit-file-sharing. No routine root file operations. Upstream: https://cockpit-project.org/blog/first-cockpit-files-release.html.
 - Candidate single [NAS] share rooted at /srv/nas with authenticated access, read only = yes and optional write list for approved SMB writers. If uploads exclusively use rsync, SMB can remain read-only for everyone. Samba permissions cannot authorize writes through SSH or override actual RO mount; enforce Linux identity and filesystem mode for all access. Existing NAS-USB gid configuration may need a dedicated group after inventory and approval. No VM changes yet.
 
 ### Protocol-first checkpoint (2026-12-20)
@@ -118,7 +125,7 @@ Both disks ST9500325AS. Other test disks and supported filesystems may be attach
 
 ### D. Web file manager selection
 
-Research current maintained options against official documentation and repository release/security activity. No product chosen yet. First candidate to assess: upstream Cockpit Files (https://github.com/cockpit-project/cockpit-files); check package availability, copy/move semantics and whether the administrative filesystem scope is acceptable. A restricted standalone file manager remains an alternative. This is a candidate, not an adoption decision. Evaluate a few concrete candidates, including Cockpit-integrated versus standalone local web service where appropriate, rather than installing several competing products blindly.
+Operator selected upstream Cockpit Files (https://github.com/cockpit-project/cockpit-files); check package availability, copy/move semantics and administrative filesystem scope. A restricted standalone file manager remains a fallback only if a concrete requirement cannot be met.
 
 Criteria: installability on current Ubuntu, maintenance/security and licensing; authentication and least privilege; local filesystem paths and explicit permitted roots; ability to use effective Unix identity/group or reliably enforce access boundaries; RO/RW behavior; path traversal and symlink protection; server-side copy/move between local volumes, progress/error handling for large files, cancel and partial failure handling; browser upload/download, rename/delete, usability; no mandatory full-tree indexing, previews or idle scans that continually wake HDDs; lifecycle/session quiescence and systemd integration; resource usage, upgrade/backup and ease of operation. Prefer native package/binary/systemd where practical. Existing third-party implementation language is not a reason to reject a suitable product. Do not introduce a container or application stack solely for fashion; if needed, explicitly validate mount propagation and namespace safety.
 
@@ -149,7 +156,7 @@ Known systemd caveat from physical test: nas-usb stop returned 0 while ExecStopP
 - Prior NAS-USB storage task formally closed; exact revision and hardware evidence retained in product docs.
 - Operator clarified Home Assistant VM power management already implemented; smart-plug control not required. Obsolete Home Assistant TODO removed, not activated.
 - User requested this new independent task and a detailed handoff for another chat.
-- No package installation, product changes, Samba share configuration, Cockpit setup, file-manager selection, account/group changes or new physical integration tests have been performed in this work unit.
+- Cockpit, Cockpit Files and Cockpit File Sharing selected by operator; no package installation, product changes, Samba share configuration, Cockpit setup, account/group changes or new physical integration tests performed.
 
 ## Current state
 
@@ -157,7 +164,7 @@ Storage validated and installed; last known service active and enabled with PCI 
 
 ## Next action
 
-Confirm Samba administration approach and whether SMB is read-only for all or allows approved writers; determine upload identities/client OS, Jellyfin host placement and VLAN access boundaries. Then perform the read-only baseline inventory on the NAS VM and resolve the access/share model before installation. Start with existing Samba/Cockpit status and native package candidates, current effective mount modes/identity and group ownership. Suggested diagnostic commands (adapt to actual host; no mutating commands, credentials or private keys):
+Decide whether Cockpit Scheduler is useful in addition to source-side rsync tools, and whether SMB is read-only for all or allows approved writers; determine upload identities/client OS, Jellyfin host placement and VLAN access boundaries. Then perform the read-only baseline inventory on the NAS VM and resolve the access/share model before installation. Start with existing Samba/Cockpit status and native package candidates, current effective mount modes/identity and group ownership. Suggested diagnostic commands (adapt to actual host; no mutating commands, credentials or private keys):
 
 ```sh
 cat /etc/os-release
@@ -185,16 +192,16 @@ Suggested execution sequence once requirements are settled (only selected produc
 1. Baseline and agreed permissions/share model; backup config; verify safe group access and actual RO state.
 2. Samba minimal deployment and client tests.
 3. Cockpit administrative deployment and access/security checks.
-4. File-manager shortlist, explicit selection and isolated deployment; read-only then controlled RW test.
+4. Deploy selected Cockpit Files and Cockpit File Sharing after compatibility checks; read-only then controlled RW test. Evaluate Cockpit Scheduler only if selected.
 5. Integration of readiness, stop/start and manual maintenance behavior; test absent/duplicate volume, busy file operation and consumer quiescence.
 6. Full orderly Proxmox VM shutdown/start with services enabled and hub powered, preserving prior disk-stop result; validate real client reconnects and logs.
 7. Publish concise reproducible setup/configuration, rollback and operating notes at the appropriate owner; record actual versions, revision-specific tests and operator VM evidence; close handoff only after acceptance. Avoid modifying the validated product repo to hold deployment-specific secrets or unrelated setup.
 
 ## Blockers / open questions
 
-- Protocols fixed: SMB and rsync over SSH, optional SSHFS. Pending: Samba management interface choice, upload identity and client platforms, Jellyfin placement, VLAN routing/firewall policy, actual VM inventory. No package or VM changes made.
+- Protocols fixed: SMB and rsync over SSH, optional SSHFS. Pending: rsync management interface choice, upload identity and client platforms, Jellyfin placement, VLAN routing/firewall policy, actual VM inventory. No package or VM changes made.
 - Who should have access, which client OS/devices, which shares/volumes and who may write? Is a single trusted user/group sufficient?
 - Whether duplicate labels will remain in production; for per-volume stable shares choose identity policy with operator before publication.
 - Current package availability, any existing Samba/Cockpit configuration, firewall/LAN scope, HTTPS trust and actual Unix permissions/GID. Verify read-only before making changes.
-- File manager product not selected; research current options and verify required server-side operation and authorization behavior.
+- Selected Cockpit extensions require package compatibility and server-side operation/authorization verification; rsync GUI not yet selected.
 - Exact consumer quiescence mechanism and safe behavior for missing disks, manual stop/restart and per-volume disable/remount must be designed and tested. No known blocker in base storage implementation.
