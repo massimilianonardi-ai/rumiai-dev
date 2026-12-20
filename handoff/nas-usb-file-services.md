@@ -27,7 +27,7 @@ Expose the existing dynamic /srv/nas directory to authorized routed VLANs using 
 
 ## Fixed task-local choices and scope
 
-- Operator clarified on 2026-12-20 that protocol selection precedes product selection. SMB/Samba remains a candidate for media and general file access, not an unconditional requirement if another protocol suffices. Cockpit and a web file manager remain supporting candidates, not primary deliverables before the two access workflows are resolved. No custom development without demonstrated need and explicit approval.
+- Operator selected SMB and rsync over SSH as the access protocols on 2026-12-20; SSHFS is optional. NFS and other transfer protocols are not needed in the current plan. Samba and OpenSSH/rsync are the natural implementation candidates. Cockpit and file management remain supporting needs; no custom development without demonstrated need and explicit approval.
 - Run the services on the NAS-USB Ubuntu VM, close to the local filesystems. Proxmox and Home Assistant remain independent. Do not mount the same disks from another VM or a second filesystem manager.
 - Existing storage architecture: multiple individual USB disks, independent filesystems mounted under /srv/nas; no pooling, RAID, mergerfs, automatic formatting, repair, relabeling or fstab-based duplicate mounts.
 - Retain v0.4.0 CLI, configuration keys, label collision policy, RO default and proven PCI lifecycle. Do not reopen NAS-USB design or alter product code without a concrete integration requirement and operator authorization.
@@ -74,6 +74,13 @@ Both disks ST9500325AS. Other test disks and supported filesystems may be attach
 7. Idle clients/services do not introduce unnecessary periodic reads that prevent the configured 30-minute ATA standby from working. Validate reasonable idle behavior with real clients; do not promise every external bridge reports ATA state correctly.
 
 ## Working design — not yet approved implementation
+
+### Samba administration checkpoint (2026-12-20)
+
+- Separate SMB client access, Samba configuration/monitoring, and local file operations. Recommend native smb.conf/testparm/smbstatus/smbpasswd/pdbedit and systemd for a small stable share configuration; Cockpit standard provides services, logs, accounts and terminal but not native detailed Samba share administration.
+- Optional third-party 45Drives cockpit-file-sharing provides share/global settings and uses Samba net conf registry; manually defined smb.conf shares are not shown unless imported. Import can replace smb.conf with include = registry. Do not mix configuration ownership or enable GUI directory creation, permission changes or ACL presets on NAS mountpoints without explicit review. Upstream README advertises Ubuntu 20.04/22.04; direct .deb on other versions is unsupported, so Ubuntu 26.04 compatibility not established. Source: https://github.com/45Drives/cockpit-file-sharing (README references v4.6.1). Webmin Samba module is another possible administration UI but adds a separate administration stack: https://webmin.com/docs/modules/samba-windows-file-sharing/.
+- Cockpit Files is a distinct local filesystem browser (copy/paste, permissions, upload/download), not an SMB client or Samba settings editor. Ubuntu 26.04 source package is listed at https://packages.ubuntu.com/source/resolute/cockpit-files; verify VM package availability and copy/stop behavior. Candidate Cockpit + Cockpit Files for administrator use, without a separate Samba GUI unless the need arises. No routine root file operations. Upstream: https://cockpit-project.org/blog/first-cockpit-files-release.html.
+- Candidate single [NAS] share rooted at /srv/nas with authenticated access, read only = yes and optional write list for approved SMB writers. If uploads exclusively use rsync, SMB can remain read-only for everyone. Samba permissions cannot authorize writes through SSH or override actual RO mount; enforce Linux identity and filesystem mode for all access. Existing NAS-USB gid configuration may need a dedicated group after inventory and approval. No VM changes yet.
 
 ### Protocol-first checkpoint (2026-12-20)
 
@@ -150,7 +157,7 @@ Storage validated and installed; last known service active and enabled with PCI 
 
 ## Next action
 
-Resolve protocol selection for the two real workflows: determine upload source/client OS and interactive versus scripted transfer, likely Jellyfin host placement/OS, and VLAN access boundaries. Then perform the read-only baseline inventory on the NAS VM and resolve the access/share model before installation. Start with existing Samba/Cockpit status and native package candidates, current effective mount modes/identity and group ownership. Suggested diagnostic commands (adapt to actual host; no mutating commands, credentials or private keys):
+Confirm Samba administration approach and whether SMB is read-only for all or allows approved writers; determine upload identities/client OS, Jellyfin host placement and VLAN access boundaries. Then perform the read-only baseline inventory on the NAS VM and resolve the access/share model before installation. Start with existing Samba/Cockpit status and native package candidates, current effective mount modes/identity and group ownership. Suggested diagnostic commands (adapt to actual host; no mutating commands, credentials or private keys):
 
 ```sh
 cat /etc/os-release
@@ -185,7 +192,7 @@ Suggested execution sequence once requirements are settled (only selected produc
 
 ## Blockers / open questions
 
-- Primary protocol choices pending: upload client platforms and preferred interface; Jellyfin host placement; actual VLAN routing/firewall policy; whether NFS or browser upload provides a concrete benefit beyond SMB/SSH. No package or VM changes made during this protocol checkpoint.
+- Protocols fixed: SMB and rsync over SSH, optional SSHFS. Pending: Samba management interface choice, upload identity and client platforms, Jellyfin placement, VLAN routing/firewall policy, actual VM inventory. No package or VM changes made.
 - Who should have access, which client OS/devices, which shares/volumes and who may write? Is a single trusted user/group sufficient?
 - Whether duplicate labels will remain in production; for per-volume stable shares choose identity policy with operator before publication.
 - Current package availability, any existing Samba/Cockpit configuration, firewall/LAN scope, HTTPS trust and actual Unix permissions/GID. Verify read-only before making changes.
