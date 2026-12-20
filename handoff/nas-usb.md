@@ -9,7 +9,7 @@ Manage multiple external USB HDDs in an Ubuntu/Proxmox guest with configurable s
 
 ## Current repository revisions
 
-- Product: massimilianonardi-ai/nas-usb, main = b8af1a0cd98248bc276e5a9f8095ca9ff82eeab1 (documentation only since release); v0.4.0 = c0734202e3a150e557fac78877dc16a68d2465a7 (pinned executable validation target).
+- Product: massimilianonardi-ai/nas-usb, main = af1b2683faf63c10e548463521b7e6e3ef6d5dd8 (documentation only since release); v0.4.0 = c0734202e3a150e557fac78877dc16a68d2465a7 (pinned executable validation target).
 - Preserved baseline v0.3.2 = 13aa53ca3fb058cc4871329eee7332f6911a33e7.
 - Auxiliary validation branch validation/v0.4.0 = 2c653468dc5fb5b0e5d8f677c46c2c5e1c6413e1; workflow not included in product branches.
 
@@ -57,9 +57,11 @@ Keep independent Linux-specific POSIX sh implementation and native utilities, no
 
 - Operator VM physical tests 20–23 passed for all four configured event policies with two NTFS disks: none/none (unmount without explicit standby; start restores RO), wake-all/hard-sleep-all (two reservations, disks removed, external hubs retained, start restores diskseq 24/25 and RO), usb-root-enable/standby-all usb-root-disable (root hubs and driver retained, external hubs removed, start restores diskseq 26/27 and RO), pci-bind/standby-all pci-unbind (driver and root hubs removed, PCI still present, start restores diskseq 28/29 and RO). Journals confirm unmount before configured stop procedures and successful service transitions. Approximate stop/start durations from second-resolution journal: none <1/19 s, hard sleep 6/33 s, USB root 1/20 s, PCI 1/18 s. No physical LED/spindle observations reported for these cycles. After PCI bind the enumeration order reversed: port 10 usb:9-1.4.4.4 sdb diskseq 28 UUID F60CA5DF0CA59ADF mounted /srv/nas/Movie; port 1 usb:9-1.3 sdc diskseq 29 UUID 84682FAB682F9B46 mounted /srv/nas/Movie--84682FAB682F9B46. Expected existing label-collision policy, no code change. Current service active, auto-start not yet enabled, PCI strategy configured.
 
+- Operator VM physical tests 24–25 passed: all three direct procedures standby-all, usb-root-disable, pci-unbind rejected mounted filesystems with exit 1. Busy mount /srv/nas/Movie prevented stop cleanup; other volume unmounted, no stop procedure ran, both devices and xHCI remained connected. ExecStopPost exited 1, unit result exit-code and ActiveState failed, while systemctl stop wrapper returned 0. This observed distinction is documented in docs/interface.md, no source changes. Subsequent start restored both RO mounts with diskseq 28/29 unchanged. Service active, PCI policy configured.
+
 ## Current state / next action
 
-All four same-boot event strategies passed. Both disks enabled/mounted RO, no hard reservations. Next verify direct global disconnect procedures reject mounted disks, then hold a filesystem busy in a separate terminal and stop under the PCI policy: no standby or global disconnect after incomplete cleanup. Release the busy process, start service and verify both RO mounts. Finally enable service, perform orderly VM shutdown while hub remains powered and observe both spindle/LED states, then boot and inspect previous/current journals and mounts. Retain PCI policy if final checks succeed. Verify no mounted disks are disconnected after a failed cleanup. Use observed current USB identifiers, not old bus/disk names. Preserve old version for rollback. Update hardware evidence with exact revision and observed outcomes.
+All four same-boot event strategies and mounted/busy filesystem safety passed. Both disks currently enabled/mounted RO. Final test: verify PCI policy and service state, ensure no filesystem users remain, enable automatic startup, perform orderly VM shutdown while hub remains powered and observe both spindle/LED states immediately and after settling. Start VM again with hub powered; inspect previous/current boot journals, automatic service startup and RO mount inventory. Retain PCI policy if final checks succeed. Preserve old version for rollback. Update hardware evidence with exact revision and observed outcomes.
 
 ## Blockers / open questions
 
