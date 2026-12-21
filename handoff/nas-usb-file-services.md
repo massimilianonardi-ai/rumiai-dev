@@ -10,7 +10,7 @@ Expose the existing dynamic /srv/nas directory to authorized routed VLANs using 
 ## Current repository revisions
 
 - Resumption preflight: rumiai-dev main = de5c2b663c29313aeae1174f39d2d0f417f22d0d before this documentation checkpoint; nas-usb main unchanged.
-- NAS Services: massimilianonardi-ai/nas-services main = c83d408a460b0b483fb5953013b42d8126e19390 (external interactive setup); current published OCI source ce41c813f57854946b95c7327e13fa60371e31ef, Build 6.
+- NAS Services: massimilianonardi-ai/nas-services main = 975a9037671c6b92477e2279329c2a397af9ca59 (interactive setup with native ports); current published OCI source ce41c813f57854946b95c7327e13fa60371e31ef, Build 6.
 - Shared tests: massimilianonardi-ai/rumiai-tests main = feeed5f857ac8a0482f1e369bf03fadf7b3c2b1b (only NAS Services automated smoke test removed at operator request).
 - Product: massimilianonardi-ai/nas-usb, main = 0874c4b433d0ed2dd44dc9efe9afe0d2629f1654 (documentation only relative to the tested release).
 - Installed/tested release: v0.4.0 = c0734202e3a150e557fac78877dc16a68d2465a7.
@@ -81,6 +81,8 @@ Both disks ST9500325AS. Other test disks and supported filesystems may be attach
 ## Working design — not yet approved implementation
 
 ### Current NAS-USB deployment boundary (2026-12-21)
+
+- **Native host ports (2026-12-21):** operator requires original service port numbers. NAS Services commit 975a9037671c6b92477e2279329c2a397af9ca59 updates setup and README to publish Cockpit 9090:9090, Webmin 10000:10000 and SMB 445:445, retaining loopback-only binding and bridge networking. SSH tunnel and displayed URLs updated accordingly. Prior remapped trial ports 29090/30000/2445 are superseded for new deployments only. Host ports must be free; existing containers are not modified or replaced. Build 6 OCI digest remains unchanged; no rebuild or automatic tests, no reference VM execution. No new LAN exposure authorized.
 
 - **Interactive setup and published OCI (2026-12-21):** operator confirmed the current image may remain unchanged and explicitly requested an external repository script runnable with curl/wget piped to sh, automating OCI download, chosen administrator name/password and optional systemd service. Build 6 run 50855891960 completed successfully; publish log confirms ghcr.io/massimilianonardi-ai/nas-services@sha256:4e817997436de5f2a06b40b133d5874b535ffbaf3702e404ab06201d17d8a8f3 (image source ce41c813f57854946b95c7327e13fa60371e31ef). NAS Services main c83d408a460b0b483fb5953013b42d8126e19390 adds only root-level setup and README updates, no Containerfile, deployment unit or workflow changes and no rebuild. Repository is public, GHCR distribution remains private per decision. setup uses exact published digest, rootful Podman parameters already agreed plus --tz=local, /dev/tty for username/service preference and interactive passwd, GHCR login fallback, transient host systemd start to avoid inherited loginuid, optional single permanent lifecycle unit fetched at pinned source revision. Refuses existing container or service, no automatic deletion/rollback, no host account or host AppArmor changes, no real NAS bind. Manual commands retained in README. Script and committed scope read back; no new workflow runs, no automated tests or reference-VM execution. Ready for operator-assisted clean-VM trial, not validated production deployment.
 
