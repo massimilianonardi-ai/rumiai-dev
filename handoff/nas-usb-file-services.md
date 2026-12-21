@@ -5,11 +5,11 @@ Updated: 2026-12-21
 
 ## Goal
 
-Expose the existing dynamic /srv/nas directory to authorized routed VLANs using protocols suited to two primary operator workflows: multimedia consumption (likely through Jellyfin) and reliable large-file uploads. Treat the changing directory contents as normal, not a reason to redesign storage. Select protocols before products; preserve NAS-USB storage and energy semantics. Browser-based administration and server-local file operations are supporting needs, not prerequisites for the primary workflows.
+Expose the existing dynamic /srv/nas directory to authorized routed VLANs using protocols suited to two primary operator workflows: multimedia consumption through Jellyfin and reliable large-file uploads. Treat the changing directory contents as normal, not a reason to redesign storage. Select protocols before products; preserve NAS-USB storage and energy semantics. Browser-based administration and server-local file operations are supporting needs, not prerequisites for the primary workflows.
 
 ## Current repository revisions
 
-- Resumption preflight: rumiai-dev main = de5c2b663c29313aeae1174f39d2d0f417f22d0d before this documentation checkpoint; nas-usb main unchanged.
+- Resumption preflight: rumiai-dev main = 26362340d98676969ccb8b4052108cab0d2fae1f before this documentation checkpoint; nas-usb and nas-services main verified unchanged.
 - NAS Services: massimilianonardi-ai/nas-services main = db082b2f4a0e77b8facd639999d37cf4e7f1e246 (interactive host NAS directory bind); published OCI source ce41c813f57854946b95c7327e13fa60371e31ef, Build 6.
 - Shared tests: massimilianonardi-ai/rumiai-tests main = feeed5f857ac8a0482f1e369bf03fadf7b3c2b1b (only NAS Services automated smoke test removed at operator request).
 - Product: massimilianonardi-ai/nas-usb, main = 0874c4b433d0ed2dd44dc9efe9afe0d2629f1654 (documentation only relative to the tested release).
@@ -30,15 +30,15 @@ Expose the existing dynamic /srv/nas directory to authorized routed VLANs using 
 ## Fixed task-local choices and scope
 
 - On 2026-12-21 the operator explicitly requested complete removal of NAS Services automated tests, necessary repository changes and a new directly usable OCI, and announced rollback to a clean VM with native Podman installation. This supersedes earlier NAS Services smoke-test decisions only; do not remove unrelated projects' tests. Build integrity and dependency checks are not a functional test suite. Manual operator validation remains outstanding.
-- Operator selected SMB and rsync over SSH as the access protocols on 2026-12-20; SSHFS is optional. NFS and other transfer protocols are not needed in the current plan. Samba and OpenSSH/rsync are the natural implementation candidates. Operator evaluated Cockpit and its extensions; Cockpit, 45Drives File Sharing and Scheduler GUI assessments are positive, Cockpit Files and Navigator rejected. Operator approved the self-contained NAS Services container architecture on 2026-12-21 and requested transition to implementation. Native Ubuntu NAS-USB, OpenSSH server/client and rsync remain independent; rootful non-privileged system container with private systemd, Samba server/client, Webmin File Manager, Cockpit, File Sharing, Scheduler, rsync and openssh-client only; no container SSH server. Separate future Jellyfin and Paperless-ngx application stacks. SMB intentionally depends on NAS Services container, native SSH/rsync do not. No native Samba listener competing in eventual production; do not stop existing native services during trial. No FileBrowser Quantum trial requested. Final adoption remains subject to actual Samba/rsync and container integration validation. No custom development without demonstrated need and explicit approval.
+- Operator selected SMB and rsync over SSH as the access protocols on 2026-12-20; SSHFS is optional. NFS and other transfer protocols are not needed in the current plan. Samba and OpenSSH/rsync are the natural implementation candidates. Operator evaluated Cockpit and its extensions; Cockpit, 45Drives File Sharing and Scheduler GUI assessments are positive, Cockpit Files and Navigator rejected. Operator approved the self-contained NAS Services container architecture on 2026-12-21 and requested transition to implementation. Native Ubuntu NAS-USB, OpenSSH server/client and rsync remain independent; rootful non-privileged system container with private systemd, Samba server/client, Webmin File Manager, Cockpit, File Sharing, Scheduler, rsync and openssh-client only; no container SSH server. Separate Jellyfin container now installed and operator-confirmed working; Paperless-ngx remains a separate future application stack. SMB intentionally depends on NAS Services container, native SSH/rsync do not. No native Samba listener competing in eventual production; do not stop existing native services during trial. No FileBrowser Quantum trial requested. Final adoption remains subject to actual Samba/rsync and container integration validation. No custom development without demonstrated need and explicit approval.
 - Operator agreed to the installation hierarchy: native Ubuntu APT/Backports, compatible upstream DEB packages, then build from tagged stable sources where required. Prefer building DEBs for final deployment; operator explicitly permits upstream direct make install for this disposable trial to avoid unnecessary packaging work. Exact package candidates and compatibility remain to be verified. No update automation approved. Use official Webmin APT installation if included in the future image; the earlier installation hierarchy remains applicable to other packages.
 - Run the services on the NAS-USB Ubuntu VM, close to the local filesystems. Proxmox and Home Assistant remain independent. Do not mount the same disks from another VM or a second filesystem manager.
 - Existing storage architecture: multiple individual USB disks, independent filesystems mounted under /srv/nas; no pooling, RAID, mergerfs, automatic formatting, repair, relabeling or fstab-based duplicate mounts.
 - Retain v0.4.0 CLI, configuration keys, label collision policy, RO default and proven PCI lifecycle. Do not reopen NAS-USB design or alter product code without a concrete integration requirement and operator authorization.
 - Preserve operator control of per-volume RO/RW transitions. Do not implicitly grant RW by changing Samba settings, switching mount mode or using a privileged file manager.
 - Home Assistant VM power management is already implemented, per explicit operator clarification on 2026-12-20. Smart-plug orchestration was never included and is now considered unnecessary: the powered hub and stopped disks already meet the shutdown objective. The operator can optionally manage the plug independently. No HA implementation, token changes, device discovery or smart-plug task is required. Remove the obsolete TODO; do not reopen it in this task.
-- Jellyfin is the likely media consumer and its storage-access behavior is in scope for protocol selection; installation/location of the media server is not yet decided. A bespoke graphical NAS-USB control panel, external/public exposure, storage redesign and automated SMART/power monitoring remain outside scope.
-- Operator rejected Webmin general administration and Samba UI on 2026-12-21, but accepted its File Manager and now explicitly retains it as the preferred fallback for file operations only. Previous snapshot rollback completion not confirmed. No new installation authorized yet. Do not publish production shares or expand network access before permissions and VLAN boundaries are known.
+- Jellyfin is the selected media consumer, running in its own upstream OCI container on NAS-USB; operator reports basic functionality. Its dynamic storage-access behavior remains to be validated. A bespoke graphical NAS-USB control panel, external/public exposure, storage redesign and automated SMART/power monitoring remain outside scope.
+- Operator rejected Webmin general administration and Samba UI on 2026-12-21, but accepted its File Manager and now explicitly retains it as the preferred fallback for file operations only. Operator reported successful NAS Services deployment, both web interfaces, macOS SMB access and Jellyfin functionality. Native service ports are published on host interfaces by explicit operator decision; restrict reachability to trusted networks. Actual permissions and VLAN boundaries remain to be checked.
 
 ## Validated starting environment
 
@@ -81,6 +81,8 @@ Both disks ST9500325AS. Other test disks and supported filesystems may be attach
 ## Working design — not yet approved implementation
 
 ### Current NAS-USB deployment boundary (2026-12-21)
+
+- **Jellyfin operator acceptance (2026-12-21, end-of-session checkpoint):** operator reports Jellyfin works after receiving direct upstream OCI deployment commands. This establishes operator-reported basic functionality, not specific playback, library import, hardware transcoding, persistence, version/digest or installed configuration verification. The supplied command is `sudo podman run -d --name jellyfin --pull=never --user "$(id -u):$(id -g)" --network=bridge --tz=local -p 8096:8096/tcp -p 7359:7359/udp -v jellyfin-config:/config:U -v jellyfin-cache:/cache:U -v /srv/nas:/srv/nas:ro,rbind,rslave ghcr.io/jellyfin/jellyfin:latest` after `sudo podman pull ghcr.io/jellyfin/jellyfin:latest`, executed by ordinary administrative host user via sudo. UI http://nas-usb:8096; initial administrator configured in Jellyfin UI, credentials not recorded. No Jellyfin systemd unit or restart policy was supplied; automatic boot not established. No custom build, no host-wide policy changes, no physical disk passthrough. NAS Services remains separate and unchanged. Preserve both working containers and named Jellyfin volumes; no reinstall. Exact source paths, effective UID/GID, image digest, actual media permissions/recursive RO, scan configuration, and boot/shutdown behavior remain to be inspected on VM. Operator requests complete handoff and a new-chat continuation prompt. Next work: make Jellyfin lifecycle persistent using the same simple optional host systemd approach if operator approves, verify media access and dynamic mount safety before real data operations; continue remaining NAS Services validation, then separate Paperless-ngx deployment when requested. No new automated tests. No software changes in this checkpoint.
 
 - **Jellyfin deployment initiated (2026-12-21):** operator requests installation of separate Jellyfin container on NAS-USB following successful SMB access from macOS. Proposed direct upstream OCI ghcr.io/jellyfin/jellyfin:latest (stable channel at pull, no custom build or automatic updates; record actual pulled digest), rootful Podman for consistency with existing VM operation, non-root process using operator's existing host numeric UID/GID, standard AppArmor/seccomp, no SYS_ADMIN or privileged or physical disk devices, bridge publish 8096/TCP and optional discovery 7359/UDP on native host ports, separate persistent named volumes jellyfin-config:/config and jellyfin-cache:/cache (ownership adjustment limited to these named volumes), direct /srv/nas:/srv/nas:ro,rbind,rslave bind subject to host propagation and actual nested mount flags/permissions, host timezone. Do not rely on recursive readonly semantics for future propagated submounts or modify NAS permissions automatically. No dependency on NAS Services. Operator executes commands on VM; no direct access, no software repo changes or new build. Before enabling automatic boot or adding real removable-media libraries, verify source identity/read permissions, actual mounts and playback, disable inappropriate automatic scan/cleanup triggers while media may be absent, then validate shutdown/standby and restart persistence; hardware transcoding deferred until actual VM GPU devices/permissions verified. Upstream documentation https://jellyfin.org/docs/general/installation/container/ and https://jellyfin.org/docs/general/server/tasks/ explicitly warn missing media during collections/playlists cleanup can lose playlists. No installation success claimed yet.
 
@@ -285,52 +287,34 @@ Known systemd caveat from physical test: nas-usb stop returned 0 while ExecStopP
 
 ## Current state
 
-Previous NAS-USB storage validation remains historical; the operator announced VM rollback. NAS Services Build 6 OCI is published. Operator reports successful initial interactive setup with permanent systemd service and both web interfaces working, and subsequently successful SMB share access from macOS after selecting clean reinstallation. Exact current bind/source path, read/write operations and reboot persistence not yet confirmed. Scheduler job and Webmin File Manager operations, identity/permissions, mount propagation, absent-media safety, quiescence and production storage integration remain unverified. Use this existing handoff for integrated acceptance.
+Operator-confirmed on the NAS-USB VM: NAS Services Build 6 deployment with optional permanent systemd unit and Cockpit/Webmin web interfaces working; SMB share access from macOS after choosing clean reinstallation; separate upstream Jellyfin container working. Current NAS Services setup at db082b2f4a0e77b8facd639999d37cf4e7f1e246 selects host directory (default /srv/nas) and persists rw,rbind,rslave bind on container creation. Actual current bind path/config, image IDs, UID/GID and read/write operation coverage not yet independently inspected. Jellyfin uses proposed direct upstream OCI, named local config/cache volumes, RO media bind, native port 8096/TCP and discovery 7359/UDP; exact deployed digest/settings and automatic startup not confirmed. Prior NAS-USB v0.4.0 physical storage evidence is historical after VM rollback; verify actual service/install state without reinstalling. No evidence yet of Scheduler job execution, Webmin File Manager file operations, rsync transfer, reboot persistence, dynamic mount/unmount or absent-media safety, RO/RW integrity, or integrated consumer shutdown/standby. Paperless-ngx not installed. No new tests or custom Jellyfin image. Current task remains active.
 ## Next action
 
-**Immediate next action:** continue the deployed instance; confirm actual NAS bind/source and manual SMB file operations with disposable data, then validate dynamic mount/unmount and absent-media safety, numeric identity/permissions, Scheduler, Webmin File Manager and restart/reboot persistence. Validate boot/shutdown ordering before production storage acceptance. No automated NAS Services tests.
+**Immediate next action:** resume with existing working containers. Inventory actual NAS-USB service, container images/digests, mounts and service status on VM using read-only commands. Decide/implement Jellyfin automatic startup through a simple host systemd service if desired by operator; no reinstall or automatic replacement. Verify direct playback and media access, persistent config/cache, prevent scheduled scan/cleanup behavior while removable media is absent. Validate dynamic nested mount/unmount and effective RO/RW, underlying bare mount protection, numeric identities, manual SMB/rsync/Scheduler/Webmin File Manager operations, and integrated orderly stop/start, standby and reboot. Preserve the existing NAS-USB power lifecycle. Paperless-ngx remains separate and is installed only when requested. Do not introduce automated NAS Services tests, extra installed host policy or new OCI builds without concrete authorization.
 
-Perform the read-only baseline inventory on the NAS VM. Resolve SMB RO/RW policy, upload identities, VLAN boundaries and applicable package compatibility before installation; client-side rsync GUI and Jellyfin placement are not blockers to basic NAS deployment. Start with existing Samba/Cockpit status and native package candidates, current effective mount modes/identity and group ownership. Suggested diagnostic commands (adapt to actual host; no mutating commands, credentials or private keys):
+Suggested initial read-only inventory (operator runs on VM; avoid secrets):
 
 ```sh
-cat /etc/os-release
-uname -m
-nas-usb --version
-sudo cat /etc/nas-usb/nas-usb.conf
-sudo nas-usb list
+sudo podman ps -a
+sudo podman inspect nas-services jellyfin --format '{{.Name}} {{.ImageName}} {{.Image}} {{json .Mounts}}'
+sudo podman inspect jellyfin --format '{{.Config.User}}'
+systemctl status nas-services.service nas-usb.service --no-pager
+systemctl list-unit-files 'jellyfin*'
+sudo findmnt -o TARGET,SOURCE,FSTYPE,OPTIONS,PROPAGATION -T /srv/nas
+sudo findmnt -R /srv/nas
 sudo nas-usb status
-lsblk -o NAME,MODEL,TRAN,FSTYPE,LABEL,UUID,MOUNTPOINTS
-findmnt -rn -o TARGET,SOURCE,FSTYPE,OPTIONS
-ls -ld /srv/nas /srv/nas/*
-id
-ip -br address
-ip route
-systemctl list-unit-files 'smbd*' 'nmbd*' 'samba*' 'cockpit*'
-systemctl cat nas-usb.service
-systemctl show nas-usb.service -p ActiveState -p SubState -p Result -p UnitFileState -p Before -p After
-sudo ss -lntup
-apt-cache policy samba smbclient openssh-server rsync cockpit cockpit-files cockpit-file-sharing cockpit-scheduler
+sudo podman exec nas-services ls -ld /srv/nas
+sudo podman exec jellyfin ls -ld /srv/nas
 ```
 
-First operational package check: run `sudo apt update` (refresh existing metadata only; no upgrade), then `apt-get -s install samba smbclient openssh-server rsync` and `apt-get -s -t resolute-backports install cockpit` (only after confirming Ubuntu 26.04 codename), plus a separate simulation for cockpit-files. Use actual APT results to choose exact versions; do not assume backports exists or exposes every package. No need to install or change firewall rules until the baseline is reviewed.
-
-Limit shared output to relevant LAN/config facts; never request passwords or token material. Only read existing smb.conf/testparm if installed; redact any sensitive values before sharing. Establish whether existing file services already run rather than assuming a pristine VM.
-
-Suggested execution sequence once requirements are settled (only selected products; omit unnecessary services):
-1. Baseline and agreed permissions/share model; backup config; verify safe group access and actual RO state.
-2. Samba minimal deployment and client tests.
-3. Cockpit administrative deployment and access/security checks.
-4. Deploy selected Cockpit Files, Cockpit File Sharing and Cockpit Scheduler after compatibility checks; read-only then controlled RW test, manual rsync jobs, no automatic schedules initially. Verify ordinary source-side rsync push via OpenSSH.
-5. Integration of readiness, stop/start and manual maintenance behavior; test absent/duplicate volume, busy file operation and consumer quiescence.
-6. Full orderly Proxmox VM shutdown/start with services enabled and hub powered, preserving prior disk-stop result; validate real client reconnects and logs.
-7. Publish concise reproducible setup/configuration, rollback and operating notes at the appropriate owner; record actual versions, revision-specific tests and operator VM evidence; close handoff only after acceptance. Avoid modifying the validated product repo to hold deployment-specific secrets or unrelated setup.
+If source path differs, inspect the actual path shown by Podman. Never collect passwords or token material. Proceed incrementally using disposable media/data first. Confirm no writes to absent-volume fallback directories and no forced unmount or power-off with open files. Maintain the existing handoff as sole active owner.
 
 ## Blockers / open questions
 
-- Webmin File Manager conditional fallback; other Webmin modules rejected. Snapshot rollback pending confirmation. Evaluate alternate file/object/block architecture and remaining GUI choices; no iSCSI/NVMe-oF/S3 deployment authorized.
-- Current NAS-USB trial uses SMB and rsync over SSH, optional SSHFS; future infrastructure protocol choice deferred. Pending: upload identity and client platforms, Jellyfin placement, VLAN routing/firewall policy, actual VM inventory. Webmin rollback intended; current package state not confirmed.
-- Who should have access, which client OS/devices, which shares/volumes and who may write? Is a single trusted user/group sufficient?
-- Whether duplicate labels will remain in production; for per-volume stable shares choose identity policy with operator before publication.
-- Current package availability, any existing Samba/Cockpit configuration, firewall/LAN scope, HTTPS trust and actual Unix permissions/GID. Verify read-only before making changes.
-- Selected Cockpit extensions require package compatibility and server-side operation/authorization verification, especially Scheduler job identity, cancellation and safe quiescence.
-- Exact consumer quiescence mechanism and safe behavior for missing disks, manual stop/restart and per-volume disable/remount must be designed and tested. No known blocker in base storage implementation.
+- Exact current VM state after rollback, live container revisions/mounts, Jellyfin digest and automatic boot status; no direct host access by assistant.
+- Identity/UID/GID, intended share permissions and actual VLAN/firewall boundaries; preserve NAS-USB default RO and explicit RW transitions.
+- Jellyfin library/media selection, scan/cleanup policy for removable storage, playback verification and optional hardware transcoding; GPU availability not established.
+- Dynamic mount propagation, absent-media fail-closed behavior, RO of nested/future mounts, consumer quiescence, disk standby and orderly VM boot/shutdown remain physically unvalidated.
+- Actual SMB read/write operations, rsync over SSH, Scheduler execution, Webmin File Manager operations and persistence after reboot still need manual evidence.
+- NAS Services configuration currently in writable layer; deliberate migration/backup and upgrade mechanism not implemented. Jellyfin config/cache named volumes proposed; verify them. Never remove working containers or volumes without explicit approval.
+- Paperless-ngx not yet installed; separate future deployment only when operator requests it.
