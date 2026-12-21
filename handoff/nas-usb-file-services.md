@@ -10,7 +10,7 @@ Expose the existing dynamic /srv/nas directory to authorized routed VLANs using 
 ## Current repository revisions
 
 - Resumption preflight: rumiai-dev main = de5c2b663c29313aeae1174f39d2d0f417f22d0d before this documentation checkpoint; nas-usb main unchanged.
-- NAS Services: massimilianonardi-ai/nas-services main = 975a9037671c6b92477e2279329c2a397af9ca59 (interactive setup with native ports); current published OCI source ce41c813f57854946b95c7327e13fa60371e31ef, Build 6.
+- NAS Services: massimilianonardi-ai/nas-services main = a38e02f5e354c27c570b34aa01b713477998fe9d (interactive setup with native ports on all host interfaces); current published OCI source ce41c813f57854946b95c7327e13fa60371e31ef, Build 6.
 - Shared tests: massimilianonardi-ai/rumiai-tests main = feeed5f857ac8a0482f1e369bf03fadf7b3c2b1b (only NAS Services automated smoke test removed at operator request).
 - Product: massimilianonardi-ai/nas-usb, main = 0874c4b433d0ed2dd44dc9efe9afe0d2629f1654 (documentation only relative to the tested release).
 - Installed/tested release: v0.4.0 = c0734202e3a150e557fac78877dc16a68d2465a7.
@@ -81,6 +81,8 @@ Both disks ST9500325AS. Other test disks and supported filesystems may be attach
 ## Working design — not yet approved implementation
 
 ### Current NAS-USB deployment boundary (2026-12-21)
+
+- **Direct LAN publication (2026-12-21):** operator corrected the loopback binding and explicitly requires original service ports accessible directly from clients, with setup intended for operational/production use rather than a loopback-only trial. NAS Services commit a38e02f5e354c27c570b34aa01b713477998fe9d changes setup and README to publish 9090:9090, 10000:10000 and 445:445 on all host interfaces using standard Podman bridge networking. SSH tunneling is no longer required. Prior loopback-only decision is superseded. No firewall changes, Internet forwarding, automatic share or Samba account creation, storage mounts or image rebuild. Build 6 digest remains unchanged. Restrict network reachability to trusted LAN/VLAN; current image and actual storage/identity/mount safety and persistence still require physical acceptance before declaring production-ready. Existing containers are not modified; script continues to refuse replacement. Repository diff verified, no automatic tests or VM execution.
 
 - **Native host ports (2026-12-21):** operator requires original service port numbers. NAS Services commit 975a9037671c6b92477e2279329c2a397af9ca59 updates setup and README to publish Cockpit 9090:9090, Webmin 10000:10000 and SMB 445:445, retaining loopback-only binding and bridge networking. SSH tunnel and displayed URLs updated accordingly. Prior remapped trial ports 29090/30000/2445 are superseded for new deployments only. Host ports must be free; existing containers are not modified or replaced. Build 6 OCI digest remains unchanged; no rebuild or automatic tests, no reference VM execution. No new LAN exposure authorized.
 
