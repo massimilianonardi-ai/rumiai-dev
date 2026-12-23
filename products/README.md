@@ -106,6 +106,8 @@ ai/
     sglang.md
     univer.md
     voicestudio.md
+media/
+    immich.md
 ```
 
 Catalog records are discovery pointers, not verified endorsements of all listed entries. Their license does not govern the separately linked projects or APIs; independently verify individual candidates before use.
