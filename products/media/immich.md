@@ -1,6 +1,6 @@
 # Immich
 
-Status: Non-normative product evaluation; no adoption or deployment approved.
+Status: Non-normative product evaluation; adoption approved, deployment deferred pending access/identity validation.
 Evaluated: 2026-12-23
 Upstream: https://immich.app/ | https://github.com/immich-app/immich
 Revision: v4.0.1 (276e3c4, published 2026-12-21), latest stable observed on evaluation date.
@@ -32,7 +32,7 @@ Critical mismatch: USB filesystem availability changes. Upstream documentation d
 - Disable experimental watching and periodic library scans for initial test (v4.0.1 library.watch.enabled/library.scan.enabled; recheck configuration before adoption).
 - Test independent library per photo disk with stable unique UUID-associated path (not a collision-prone unsuffixed Movie name or sdX). Retain existing NAS-USB naming contract; choose unique photo-volume labels or explicit verified publication path if needed; no new NAS-USB mount backend/registry proposed. Avoid symlink assumptions.
 - Run a manual scan only while expected originals are available and no detach or conflicting maintenance can occur; avoid introducing automatic orchestration before observed need.
-- Effective read-only access must persist for dynamically propagated submounts even when host NAS mount is RW. Current ro,rbind,rslave parent bind alone does not establish that guarantee. Include Immich alongside Jellyfin in later identity/access-boundary design and disposable write-denial tests. Immich must not delete, rename, modify originals or create sidecars on external originals; internal metadata/album changes may remain DB-only. No RW changes to real media now.
+- Current operator decision: host mount mode is common for consumers; a volume explicitly switched RW may propagate RW and actual writes depend on identity/permissions. No independent permanent RO requirement for external libraries at present. Preserve default RO, validate effective access on disposable data and configure application writes deliberately. Internal metadata/album changes may remain DB-only. No RW changes to real media now.
 - Even RO background jobs can hold references, delay ordinary unmount and wake standby disks. Use existing NAS-USB isbusy and controlled observation; no process killing or forced unmount.
 - Backup original media separately plus database and required managed media/config. Derived previews/transcodes can be regenerated; database holds irreplaceable catalog state. Restore test with same external paths. Do not rely on mobile upload as sole backup.
 
@@ -42,7 +42,7 @@ Official Home Assistant Immich integration (introduced 2025.6): API key/account,
 
 ## Assessment and acceptance
 
-Good candidate for a separate photo service on the existing NAS VM, conditional on storage and removable-media behavior. Complement, do not replace, Jellyfin, Paperless or file-management services. Initial experiment with copied disposable photo/video set on persistent storage, then separate RO external test disk. Verify original hashes/paths unchanged; recognition and Italian search; album/tag/person metadata and previews; backup/restore; disconnect/hard sleep (with no jobs) and wake with unchanged UUID/path; compare catalog IDs, albums, faces, tags and trash before/after, with no scan and then deliberately controlled absent/present scans in test-only library. Check both direct read-only protection and later host-RW propagated mount protection, normal idle and lifecycle with services, concurrent jobs and busy handling. No production photo import until these pass. No code change, container deployment, DB migration or physical test performed in evaluation.
+Good candidate for a separate photo service on the existing NAS VM, conditional on storage and removable-media behavior. Complement, do not replace, Jellyfin, Paperless or file-management services. Initial experiment with copied disposable photo/video set on persistent storage, then separate RO external test disk. Verify original hashes/paths unchanged; recognition and Italian search; album/tag/person metadata and previews; backup/restore; disconnect/hard sleep (with no jobs) and wake with unchanged UUID/path; compare catalog IDs, albums, faces, tags and trash before/after, with no scan and then deliberately controlled absent/present scans in test-only library. Check default read-only behavior, propagated host RW and effective identity/permission policy, normal idle and lifecycle with services, concurrent jobs and busy handling. No production photo import until these pass. No code change, container deployment, DB migration or physical test performed in evaluation.
 
 ## Upstream references (retrieved 2026-12-23)
 
